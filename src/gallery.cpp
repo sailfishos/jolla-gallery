@@ -27,6 +27,13 @@
 
 Q_DECL_EXPORT int main(int argc, char *argv[])
 {
+    // Qt Multimedia only enables the playbin flags listed in QT_GSTREAMER_PLAYBIN_FLAGS on top of
+    // VIDEO and AUDIO. Device configurations may set it to 0, which drops every subtitle stream:
+    // keep whatever is configured and add the TEXT flag so the default subtitle track is rendered.
+    static const int GstPlayFlagText = 0x4;
+    const int playbinFlags = qgetenv("QT_GSTREAMER_PLAYBIN_FLAGS").toInt();
+    qputenv("QT_GSTREAMER_PLAYBIN_FLAGS", QByteArray::number(playbinFlags | GstPlayFlagText));
+
     QQuickWindow::setDefaultAlphaBuffer(true);
     if (!qgetenv("QML_DEBUGGING_ENABLED").isEmpty()) {
         QQmlDebuggingEnabler qmlDebuggingEnabler;
