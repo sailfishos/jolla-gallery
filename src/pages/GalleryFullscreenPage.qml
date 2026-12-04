@@ -26,6 +26,8 @@ FullscreenContentPage {
     objectName: "fullscreenPage"
     allowedOrientations: Orientation.All
 
+    SoftKeys.menu: imageView.menu
+
     // Update the Cover via window.activeObject property
     Binding {
         target: window
@@ -68,6 +70,7 @@ FullscreenContentPage {
 
         anchors.fill: parent
         objectName: "flickableView"
+        focus: true
     }
 
     VerticalPageBackHint {

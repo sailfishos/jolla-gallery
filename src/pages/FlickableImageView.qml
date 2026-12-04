@@ -9,6 +9,7 @@ import Sailfish.Silica 1.0
 import Sailfish.Silica.private 1.0 as Private
 import QtMultimedia 5.0
 import Sailfish.Gallery 1.0
+import Sailfish.Ambience 1.0
 import com.jolla.gallery 1.0
 
 PagedView {
@@ -18,9 +19,104 @@ PagedView {
     property alias viewerOnlyMode: overlay.viewerOnlyMode
     readonly property QtObject player: playerLoader.item ? playerLoader.item.player : null
     readonly property bool playing: player && player.playing
+    readonly property bool _currentIsVideo: !!currentItem && !currentItem.isImage
+    readonly property bool _currentError: !!currentItem && currentItem.error
 
     function triggerViewerAction(action, immediately) {
         overlay.triggerAction(action, immediately)
+    }
+
+    function _togglePlay() {
+        playerLoader.active = true
+        player.togglePlay()
+    }
+
+    function _step(delta) {
+        if (interactive) {
+            moveTo((currentIndex + delta + count) % count)
+        }
+    }
+
+    SoftKeys.center: SoftKeyAction {
+        text: {
+            if (!root._currentIsVideo || root._currentError) {
+                return ""
+            } else if (root.playing) {
+                //% "Pause"
+                return qsTrId("gallery-la-softkey_pause")
+            }
+            //% "Play"
+            return qsTrId("gallery-la-softkey_play")
+        }
+        enabled: root._currentIsVideo && !root._currentError
+        onTriggered: root._togglePlay()
+    }
+
+    // The Options menu, carrying the actions of the buttons hidden under soft keys.
+    readonly property Item menu: ContextMenu {
+        MenuItem {
+            //% "Delete"
+            text: qsTrId("gallery-me-delete")
+            visible: overlay.deletingAllowed
+            onClicked: overlay.remove()
+        }
+
+        MenuItem {
+            //% "Share"
+            text: qsTrId("gallery-me-share")
+            visible: overlay.sharingAllowed
+            onClicked: overlay.triggerAction("share")
+        }
+
+        MenuItem {
+            //% "Edit"
+            text: qsTrId("gallery-me-edit")
+            visible: overlay.editingAllowed
+            onClicked: overlay.triggerAction("edit")
+        }
+
+        MenuItem {
+            //% "Details"
+            text: qsTrId("gallery-me-details")
+            visible: overlay.localFile
+            onClicked: pageStack.animatorPush("Sailfish.Gallery.DetailsPage",
+                                              { "source": overlay.source, "isImage": overlay.isImage })
+        }
+
+        MenuItem {
+            id: ambienceEntry
+
+            property bool _creating
+
+            //% "Create ambience"
+            text: qsTrId("gallery-me-create_ambience")
+            visible: overlay.ambienceAllowed
+            enabled: !_creating
+            onClicked: {
+                _creating = true
+                Ambience.create(overlay.source, function (ambienceId) {
+                    pageStack.animatorPush("com.jolla.gallery.ambience.AmbienceSettingsDialog",
+                                           { "contentId": ambienceId })
+                    ambienceEntry._creating = false
+                })
+            }
+        }
+
+        MenuItem {
+            //% "Back 10 seconds"
+            text: qsTrId("gallery-me-skip_back")
+            visible: root._currentIsVideo && !root._currentError
+            enabled: !player || player.position !== 0
+            onClicked: overlay.seekBackward()
+        }
+
+        MenuItem {
+            //% "Forward 10 seconds"
+            text: qsTrId("gallery-me-skip_forward")
+            visible: root._currentIsVideo && !root._currentError
+            enabled: !player || player.position !== player.duration
+            onClicked: overlay.seekForward()
+        }
     }
 
     Component.onCompleted: if (autoPlay) playerLoader.active = true
@@ -57,6 +153,11 @@ PagedView {
         width: root.width
         height: root.height
         sourceComponent: isImage ? imageComponent : videoComponent
+
+        // Left and Right page through the items as a drag does; the overlay's buttons
+        // lie outside the item, so they keep the arrow keys for moving between them.
+        Keys.onLeftPressed: root._step(-1)
+        Keys.onRightPressed: root._step(1)
         asynchronous: !isCurrentItem
 
         Component {
@@ -85,11 +186,7 @@ PagedView {
             VideoPoster {
                 onClicked: overlay.active = !overlay.active
                 onDoubleClicked: overlay.seekForward()
-
-                onTogglePlay: {
-                    playerLoader.active = true
-                    player.togglePlay()
-                }
+                onTogglePlay: root._togglePlay()
 
                 source: model.url
                 mimeType: model.mimeType
@@ -155,7 +252,40 @@ PagedView {
         anchors.fill: parent
         z: model.count + 100
 
-        Private.DismissButton {}
+        // The Options entries carry the buttons' actions, and Back closes the viewer.
+        Binding {
+            target: overlay.detailsButton
+            property: "visible"
+            value: false
+            when: root.SoftKeys.active
+        }
+
+        Binding {
+            target: overlay.topFade
+            property: "visible"
+            value: false
+            when: root.SoftKeys.active
+        }
+
+        // The column holding the toolbar and the video slider. Hidden by opacity,
+        // because the entries read what is allowed from its buttons' visible.
+        Binding {
+            target: overlay.toolbar.parent
+            property: "opacity"
+            value: 0.0
+            when: root.SoftKeys.active
+        }
+
+        Binding {
+            target: overlay.toolbar.parent
+            property: "enabled"
+            value: false
+            when: root.SoftKeys.active
+        }
+
+        Private.DismissButton {
+            visible: !root.SoftKeys.active
+        }
     }
 
     FileRemover {
