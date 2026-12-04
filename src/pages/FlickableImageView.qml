@@ -18,12 +18,63 @@ PagedView {
     property alias viewerOnlyMode: overlay.viewerOnlyMode
     readonly property QtObject player: playerLoader.item ? playerLoader.item.player : null
     readonly property bool playing: player && player.playing
+    readonly property Item softKeyMenu: overlay.softKeyMenu
+    readonly property bool _currentIsVideo: !!currentItem && !currentItem.isImage
+    readonly property bool _currentError: !!currentItem && currentItem.error
 
     function triggerViewerAction(action, immediately) {
         overlay.triggerAction(action, immediately)
     }
 
+    function _togglePlay() {
+        playerLoader.active = true
+        player.togglePlay()
+    }
+
+    function _focusSlider(event) {
+        event.accepted = root.SoftKeys.active && overlay._focusSlider()
+    }
+
+    function _focusCurrentItem() {
+        if (!root.SoftKeys.active || !currentItem) {
+            return false
+        }
+        currentItem.forceActiveFocus()
+        return true
+    }
+
+    // A key pages even while a video plays, which locks the swipe. moveTo()
+    // changes the current item before moving, so onMovingChanged misses it.
+    function _step(delta) {
+        if (count > 1) {
+            if (player) {
+                player.reset()
+            }
+            moveTo((currentIndex + delta + count) % count)
+            currentItem.forceActiveFocus()
+        }
+    }
+
+    SoftKeys.center: SoftKeyAction {
+        text: {
+            if (!root._currentIsVideo || root._currentError) {
+                return ""
+            } else if (root.playing) {
+                //% "Pause"
+                return qsTrId("gallery-la-softkey_pause")
+            }
+            //% "Play"
+            return qsTrId("gallery-la-softkey_play")
+        }
+        enabled: root._currentIsVideo && !root._currentError
+        onTriggered: root._togglePlay()
+    }
+
     Component.onCompleted: if (autoPlay) playerLoader.active = true
+
+    // Up and Down from the slider, which leaves them to its parents.
+    Keys.onUpPressed: event.accepted = root._focusCurrentItem()
+    Keys.onDownPressed: event.accepted = root._focusCurrentItem()
 
     interactive: count > 1 && !(!overlay.active && playing)
 
@@ -57,6 +108,14 @@ PagedView {
         width: root.width
         height: root.height
         sourceComponent: isImage ? imageComponent : videoComponent
+
+        // Left and Right page through the items as a drag does; the overlay's buttons
+        // lie outside the item, so they keep the arrow keys for moving between them.
+        Keys.onLeftPressed: root._step(-1)
+        Keys.onRightPressed: root._step(1)
+        // Under soft keys Up and Down move between the video and its position slider.
+        Keys.onUpPressed: root._focusSlider(event)
+        Keys.onDownPressed: root._focusSlider(event)
         asynchronous: !isCurrentItem
 
         Component {
@@ -83,13 +142,10 @@ PagedView {
             id: videoComponent
 
             VideoPoster {
+                focus: true
                 onClicked: overlay.active = !overlay.active
                 onDoubleClicked: overlay.seekForward()
-
-                onTogglePlay: {
-                    playerLoader.active = true
-                    player.togglePlay()
-                }
+                onTogglePlay: root._togglePlay()
 
                 source: model.url
                 mimeType: model.mimeType
@@ -122,6 +178,8 @@ PagedView {
                     if (playing && overlay.active) {
                         // go fullscreen for playback if triggered via Play icon.
                         overlay.active = false
+                    } else if (!playing && root.SoftKeys.active) {
+                        overlay.active = true
                     }
                 }
                 onLoadedChanged: if (loaded) playerLoader.anchors.centerIn = currentItem
@@ -143,6 +201,8 @@ PagedView {
             })
         }
         onEdited: window.startPage.showImage([image])
+        // Hiding the overlay takes the key focus from its slider.
+        onEnabledChanged: if (!enabled && root.activeFocus) root._focusCurrentItem()
         onCreatePlayer: playerLoader.active = true
 
         source: currentItem ? currentItem.source : ""
@@ -155,7 +215,10 @@ PagedView {
         anchors.fill: parent
         z: model.count + 100
 
-        Private.DismissButton {}
+        // Under soft keys Back closes the viewer.
+        Private.DismissButton {
+            visible: !root.SoftKeys.active
+        }
     }
 
     FileRemover {
