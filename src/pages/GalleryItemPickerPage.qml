@@ -208,6 +208,14 @@ Page {
                 onClicked: root.selectAll()
                 visible: selectionModel.count !== selectionModel.selectionCount
             }
+
+            // Under soft keys the Options menu deletes the selection, in place of the bin panel.
+            MenuItem {
+                //% "Delete"
+                text: qsTrId("gallery-me-delete")
+                onClicked: root.deleteClicked()
+                visible: root.SoftKeys.active && selectionModel.selectionCount > 0
+            }
         }
 
         delegate: ThumbnailImage {
@@ -227,7 +235,7 @@ Page {
         width: parent.width
         height: Theme.itemSizeLarge
         dock: Dock.Bottom
-        open: selectionModel.selectionCount > 0
+        open: selectionModel.selectionCount > 0 && !root.SoftKeys.active
 
         Image {
             anchors.fill: parent
