@@ -38,10 +38,20 @@ Page {
         imageViewerPage = null
         viewerModel.clear()
 
+        var unopenedFile = ""
+        var unopenedVideo = false
+
         for (var i=0; i < urls.length; ++i) {
             var properties = {}
             var file = urls[i]
             fileInfo.url = file
+
+            // A sandboxed application cannot see files outside its permitted folders
+            if (fileInfo.localFile && !fileInfo.exists) {
+                unopenedFile = fileInfo.fileName
+                unopenedVideo = fileInfo.mimeType.indexOf("video") === 0
+                continue
+            }
 
             if (fileInfo.mimeType.indexOf("image/") === 0) {
                 metadata.source = file
@@ -74,10 +84,16 @@ Page {
             viewerModel.append(properties)
         }
 
+        if (viewerModel.count === 0 && unopenedFile !== "") {
+            showOpenError(unopenedFile, unopenedVideo)
+            fileInfo.url = ""
+            return
+        }
+
         imageViewerPage = pageStack.push(
                         Qt.resolvedUrl("GalleryFullscreenPage.qml"),
                         { model: viewerModel,
-                          currentIndex: viewerModel.count - urls.length
+                          currentIndex: 0
                         },
                         PageStackAction.Immediate)
         if (viewerAction) {
@@ -94,6 +110,12 @@ Page {
         pageStack.pop(null, PageStackAction.Immediate)
 
         fileInfo.url = url
+        if (fileInfo.localFile && !fileInfo.exists) {
+            showOpenError(fileInfo.fileName, true)
+            activate()
+            fileInfo.url = ""
+            return
+        }
 
         viewerModel.clear()
         viewerModel.set(0, {
@@ -115,11 +137,38 @@ Page {
         fileInfo.url = ""
     }
 
+    function showOpenError(fileName, video) {
+        pageStack.push(openErrorPage, {
+                           text: video
+                                 ? //: Shown when a video cannot be opened, for example because it is in a
+                                   //: folder this application may not read
+                                   //% "Unable to open %1. Move the file to Videos and try again."
+                                   qsTrId("gallery-la-failed_to_open_video").arg(fileName)
+                                 : //: Shown when an image cannot be opened, for example because it is in a
+                                   //: folder this application may not read
+                                   //% "Unable to open %1. Move the file to Pictures and try again."
+                                   qsTrId("gallery-la-failed_to_open_image").arg(fileName)
+                       }, PageStackAction.Immediate)
+    }
+
     Component.onCompleted: window.startPage = startPage
 
     ListModel { id: viewerModel }
     ImageMetadata { id: metadata }
     FileInfo { id: fileInfo }
+
+    Component {
+        id: openErrorPage
+
+        Page {
+            property alias text: openErrorLabel.text
+
+            InfoLabel {
+                id: openErrorLabel
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+    }
 
     Component {
         id: delegate
