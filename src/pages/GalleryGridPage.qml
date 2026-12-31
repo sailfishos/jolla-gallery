@@ -120,6 +120,11 @@ MediaSourcePage {
             property int modelIndex: index
 
             source: mediaUrl
+            durationText: gridPage.userData === MediaSource.Videos
+                          ? (model.duration >= 3600000
+                             ? Format.formatDuration(model.duration, Formatter.DurationLong)
+                             : Format.formatDuration(model.duration, Formatter.DurationShort))
+                          : ""
 
             function remove() {
                 remorseDelete(function() { fileRemover.deleteFileSync(thumbnail.mediaUrl) })
