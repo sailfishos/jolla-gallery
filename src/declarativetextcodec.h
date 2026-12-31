@@ -14,6 +14,7 @@ class DeclarativeTextCodec : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString codecForLocale READ codecForLocale WRITE setCodecForLocale NOTIFY codecForLocaleChanged)
+
 public:
     explicit DeclarativeTextCodec(QObject *parent = 0);
 

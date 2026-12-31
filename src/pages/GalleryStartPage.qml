@@ -38,7 +38,7 @@ Page {
         imageViewerPage = null
         viewerModel.clear()
 
-        for (var i=0; i < urls.length; ++i) {
+        for (var i = 0; i < urls.length; ++i) {
             var properties = {}
             var file = urls[i]
             fileInfo.url = file
@@ -122,7 +122,7 @@ Page {
     FileInfo { id: fileInfo }
 
     Component {
-        id: delegate
+        id: albumDelegateComponent
 
         BackgroundItem {
             id: delegateItem
@@ -131,6 +131,8 @@ Page {
             height: thumbnail.height
             enabled: media && (media.count > 0 || media.type === MediaSource.Screenshots)
             opacity: enabled ? 1.0 : Theme.opacityLow
+
+            onClicked: showMedia(media)
 
             Label {
                 // Unlocalized helper property for testing purposes.
@@ -187,8 +189,6 @@ Page {
                     verticalCenter: parent.verticalCenter
                 }
             }
-
-            onClicked: showMedia(media)
         }
     }
 
@@ -202,7 +202,7 @@ Page {
             height: startPage.orientation == Orientation.Portrait ? Screen.topCutout.height : 0
         }
 
-        delegate: delegate
+        delegate: albumDelegateComponent
         model: MediaSourceModel {
             MediaSource {
                 id: photoSource

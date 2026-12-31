@@ -44,6 +44,7 @@ class DeclarativeMediaSource : public QObject
     Q_PROPERTY(bool busy READ busy WRITE setBusy NOTIFY busyChanged)
     Q_PROPERTY(Type type READ type WRITE setType NOTIFY typeChanged)
     Q_ENUMS(Type)
+
 public:
     enum Type {
         Undefined,

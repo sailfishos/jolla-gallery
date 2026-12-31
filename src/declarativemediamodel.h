@@ -27,6 +27,7 @@ class DeclarativeMediaModel : public QAbstractListModel, public QQmlParserStatus
     Q_PROPERTY(QQmlComponent *albumDelegate READ albumDelegate WRITE setAlbumDelegate NOTIFY albumDelegateChanged)
     Q_INTERFACES(QQmlParserStatus)
     Q_CLASSINFO("DefaultProperty", "sources")
+
 public:
     enum MediaModelRoles {
         MediaRole
