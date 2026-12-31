@@ -25,6 +25,7 @@ class AlbumContentData : public QQmlContext
     Q_PROPERTY(QVariant albumId READ albumId CONSTANT)
     Q_PROPERTY(QString albumTitle READ albumTitle NOTIFY albumTitleChanged)
     Q_PROPERTY(int albumCount READ albumCount NOTIFY albumCountChanged)
+
 public:
     AlbumContentData(QQmlContext *parentContext,
                      int index,
@@ -66,7 +67,6 @@ private:
 class DeclarativeMediaModelPrivate
 {
 public:
-
     DeclarativeMediaModelPrivate(DeclarativeMediaModel * parent)
         : q_ptr(parent)
         , m_albumDelegate(nullptr)
